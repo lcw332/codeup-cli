@@ -8,7 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/foundralab/codeup-cli/internal/api"
+	"github.com/lcw332/codeup-cli/internal/api"
 )
 
 var mrCmd = &cobra.Command{

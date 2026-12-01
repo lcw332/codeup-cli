@@ -7,7 +7,7 @@
 ### Homebrew（macOS，推荐）
 
 ```bash
-brew tap foundralab/tap
+brew tap lcw332/tap
 brew install --cask codeup
 ```
 
@@ -16,7 +16,7 @@ brew install --cask codeup
 ### go install（需 Go 1.24+）
 
 ```bash
-go install github.com/foundralab/codeup-cli/cmd/codeup@latest
+go install github.com/lcw332/codeup-cli/cmd/codeup@latest
 ```
 
 安装后命令名为 `codeup`（确保 `$GOPATH/bin` 在 PATH 中）。

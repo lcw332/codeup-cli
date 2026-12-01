@@ -1,4 +1,4 @@
-module github.com/foundralab/codeup-cli
+module github.com/lcw332/codeup-cli
 
 go 1.24.2
 
