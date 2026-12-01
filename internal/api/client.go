@@ -71,7 +71,7 @@ func (c *Client) codeupBasePath() string {
 
 // do 是通用 HTTP 请求方法。body 为 nil 时不发送请求体（用于 GET）。
 func (c *Client) do(ctx context.Context, method, path string, body, result any) error {
-	var reqBody *bytes.Reader
+	var reqBody io.Reader
 	if body != nil {
 		payload, err := json.Marshal(body)
 		if err != nil {
