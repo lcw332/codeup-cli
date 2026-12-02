@@ -1,6 +1,6 @@
 # codeup-cli
 
-阿里云云效（Codeup）命令行工具，使用 Go 开发。当前版本支持**创建和更新合并请求**。
+阿里云云效（Codeup）命令行工具，使用 Go 开发。当前版本支持**创建和更新 PR（Codeup 合并请求）**。
 
 ## 安装
 
@@ -76,21 +76,21 @@ codeup config set org-id 60d54f3daccf2bbd6659f3ad   # 仅中心版
 codeup config get                                    # 查看当前生效配置（令牌脱敏显示）
 ```
 
-## 创建合并请求
+## 创建 PR
 
 ```bash
 # 同库分支合并（--repo 为数字 ID 时，源/目标库 ID 自动取该 ID）
-codeup mr create --repo 2813489 \
+codeup pr create --repo 2813489 \
     --source feat/login --target master \
     --title "支持登录" --description "实现登录功能"
 
 # 代码库全路径形式，需显式指定源/目标库 ID
-codeup mr create --repo myorg/demo-repo \
+codeup pr create --repo myorg/demo-repo \
     --source-project-id 2813489 --target-project-id 2813489 \
     --source feat/login --target master --title "支持登录"
 
 # 指定评审人、关联工作项、触发 AI 评审、JSON 输出
-codeup mr create --repo 2813489 -s feat/login --target master -t "支持登录" \
+codeup pr create --repo 2813489 -s feat/login --target master -t "支持登录" \
     --reviewer 62c795xxxb468af8 --work-items 722200214032b6b31e6f1434ab \
     --ai-review --json
 ```
@@ -98,28 +98,28 @@ codeup mr create --repo 2813489 -s feat/login --target master -t "支持登录" 
 成功输出示例：
 
 ```
-✓ 合并请求创建成功 !1
+✓ PR 创建成功 !1
   标题:   支持登录
   分支:   feat/login -> master
   状态:   UNDER_REVIEW
   链接:   https://example.com/example/demo/change/1
 ```
 
-## 更新合并请求
+## 更新 PR
 
 ```bash
 # 更新标题
-codeup mr update 15 --repo 2813489 --title "新的标题"
+codeup pr update 15 --repo 2813489 --title "新的标题"
 
 # 更新描述；--description "" 可清空描述
 codeup pr update 15 --repo myorg/demo-repo --description "新的描述"
 
 # 只改描述并输出 JSON
-codeup mr update 15 --repo 2813489 --description "新的描述" --json
+codeup pr update 15 --repo 2813489 --description "新的描述" --json
 ```
 
-`update` 需要传入代码库下的合并请求局部 ID（即页面链接中的 `change/<localId>`），且至少指定
-`--title` 或 `--description` 之一。`pr` 是 `mr` 的别名。
+`update` 需要传入代码库下的 PR 局部 ID（即页面链接中的 `change/<localId>`），且至少指定
+`--title` 或 `--description` 之一。支持 `pull-request`、`cr` 两个别名。
 
 ## 项目结构
 
@@ -128,11 +128,11 @@ cmd/codeup/main.go         入口（go install 的目标，命令名 codeup）
 internal/cli/              命令定义（cobra）
   root.go                  根命令、全局参数、版本号、配置装配
   config.go                codeup config set/get
-  mr.go                    codeup mr create / update
+  pr.go                    codeup pr create / update
 internal/config/           配置文件 + 环境变量加载
 internal/api/              云效 OpenAPI 客户端
   client.go                HTTP 封装、中心版/Region 版路径、错误处理
-  mr.go                    创建、更新合并请求接口与数据模型
+  mr.go                    创建、更新 PR（Codeup 合并请求）接口与数据模型
 ```
 
 ## 开发

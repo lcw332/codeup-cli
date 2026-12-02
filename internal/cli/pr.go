@@ -12,13 +12,13 @@ import (
 	"github.com/lcw332/codeup-cli/internal/api"
 )
 
-var mrCmd = &cobra.Command{
-	Use:     "mr",
-	Aliases: []string{"merge-request", "pr", "pull-request", "cr"},
-	Short:   "管理合并请求",
+var prCmd = &cobra.Command{
+	Use:     "pr",
+	Aliases: []string{"pull-request", "cr"},
+	Short:   "管理 PR（Codeup 合并请求）",
 }
 
-var mrCreateOpts struct {
+var prCreateOpts struct {
 	repo            string
 	title           string
 	description     string
@@ -32,19 +32,19 @@ var mrCreateOpts struct {
 	outputJSON      bool
 }
 
-var mrCreateCmd = &cobra.Command{
+var prCreateCmd = &cobra.Command{
 	Use:   "create",
-	Short: "创建合并请求",
+	Short: "创建 PR",
 	Example: `  # 数字 ID 形式的代码库（源/目标库 ID 默认取该 ID）
-  codeup mr create --repo 2813489 --source feat/login --target master --title "支持登录"
+  codeup pr create --repo 2813489 --source feat/login --target master --title "支持登录"
 
   # 全路径形式的代码库，需要显式指定源/目标库 ID
-  codeup mr create --repo myorg/demo-repo --source-project-id 2813489 --target-project-id 2813489 \
+  codeup pr create --repo myorg/demo-repo --source-project-id 2813489 --target-project-id 2813489 \
       --source feat/login --target master --title "支持登录" \
       --description "实现登录功能" --reviewer 62c795xxxb468af8 --ai-review`,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		o := &mrCreateOpts
+		o := &prCreateOpts
 
 		// 代码库为数字 ID 时，源/目标库 ID 默认与其一致（同库分支合并的常见场景）。
 		if repoID, err := strconv.ParseInt(o.repo, 10, 64); err == nil {
@@ -86,7 +86,7 @@ var mrCreateCmd = &cobra.Command{
 			return printJSON(mr)
 		}
 
-		fmt.Printf("✓ 合并请求创建成功 !%d\n", mr.LocalID)
+		fmt.Printf("✓ PR 创建成功 !%d\n", mr.LocalID)
 		fmt.Printf("  标题:   %s\n", mr.Title)
 		fmt.Printf("  分支:   %s -> %s\n", mr.SourceBranch, mr.TargetBranch)
 		fmt.Printf("  状态:   %s\n", mr.Status)
@@ -109,25 +109,25 @@ var mrCreateCmd = &cobra.Command{
 	},
 }
 
-var mrUpdateOpts struct {
+var prUpdateOpts struct {
 	repo        string
 	title       string
 	description string
 	outputJSON  bool
 }
 
-var mrUpdateCmd = &cobra.Command{
-	Use:     "update <合并请求ID>",
+var prUpdateCmd = &cobra.Command{
+	Use:     "update <PR ID>",
 	Aliases: []string{"edit"},
-	Short:   "更新合并请求标题或描述",
-	Long:    "更新合并请求的标题和/或描述；至少需要指定 --title 或 --description。",
-	Example: `  codeup mr update 15 --repo 2813489 --title "新的标题"
+	Short:   "更新 PR 标题或描述",
+	Long:    "更新 PR（Codeup 合并请求）的标题和/或描述；至少需要指定 --title 或 --description。",
+	Example: `  codeup pr update 15 --repo 2813489 --title "新的标题"
   codeup pr update 15 --repo myorg/demo-repo --description "新的描述" --json`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		localID, err := strconv.ParseInt(args[0], 10, 64)
 		if err != nil || localID <= 0 {
-			return fmt.Errorf("合并请求 ID 必须是正整数")
+			return fmt.Errorf("PR ID 必须是正整数")
 		}
 
 		titleChanged := cmd.Flags().Changed("title")
@@ -138,14 +138,14 @@ var mrUpdateCmd = &cobra.Command{
 
 		opts := &api.UpdateMergeRequestOptions{}
 		if titleChanged {
-			if strings.TrimSpace(mrUpdateOpts.title) == "" {
+			if strings.TrimSpace(prUpdateOpts.title) == "" {
 				return fmt.Errorf("--title 不能为空")
 			}
-			title := mrUpdateOpts.title
+			title := prUpdateOpts.title
 			opts.Title = &title
 		}
 		if descriptionChanged {
-			description := mrUpdateOpts.description
+			description := prUpdateOpts.description
 			opts.Description = &description
 		}
 
@@ -157,24 +157,24 @@ var mrUpdateCmd = &cobra.Command{
 		ctx, cancel := context.WithTimeout(cmd.Context(), 60*time.Second)
 		defer cancel()
 
-		result, err := client.UpdateMergeRequest(ctx, mrUpdateOpts.repo, localID, opts)
+		result, err := client.UpdateMergeRequest(ctx, prUpdateOpts.repo, localID, opts)
 		if err != nil {
 			return err
 		}
 		if !result.Result {
-			return fmt.Errorf("更新合并请求失败")
+			return fmt.Errorf("更新 PR 失败")
 		}
 
-		if mrUpdateOpts.outputJSON {
+		if prUpdateOpts.outputJSON {
 			return printJSON(result)
 		}
 
-		fmt.Printf("✓ 合并请求 !%d 已更新\n", localID)
-		fmt.Printf("  代码库: %s\n", mrUpdateOpts.repo)
+		fmt.Printf("✓ PR !%d 已更新\n", localID)
+		fmt.Printf("  代码库: %s\n", prUpdateOpts.repo)
 		if titleChanged {
-			fmt.Printf("  标题:   %s\n", mrUpdateOpts.title)
+			fmt.Printf("  标题:   %s\n", prUpdateOpts.title)
 		}
-		if descriptionChanged && mrUpdateOpts.description != "" {
+		if descriptionChanged && prUpdateOpts.description != "" {
 			fmt.Println("  描述:   已更新")
 		}
 		return nil
@@ -182,31 +182,31 @@ var mrUpdateCmd = &cobra.Command{
 }
 
 func init() {
-	f := mrCreateCmd.Flags()
-	f.StringVarP(&mrCreateOpts.repo, "repo", "r", "", "代码库 ID 或全路径（如 myorg/demo-repo）")
-	f.StringVarP(&mrCreateOpts.title, "title", "t", "", "标题（必填，不超过 256 字符）")
-	f.StringVarP(&mrCreateOpts.description, "description", "d", "", "描述（不超过 10000 字符）")
-	f.StringVarP(&mrCreateOpts.sourceBranch, "source", "s", "", "源分支（必填）")
-	f.StringVar(&mrCreateOpts.targetBranch, "target", "", "目标分支（必填）")
-	f.Int64Var(&mrCreateOpts.sourceProjectID, "source-project-id", 0, "源库 ID（--repo 为数字时默认取其值）")
-	f.Int64Var(&mrCreateOpts.targetProjectID, "target-project-id", 0, "目标库 ID（--repo 为数字时默认取其值）")
-	f.StringSliceVar(&mrCreateOpts.reviewers, "reviewer", nil, "评审人用户 ID（可重复或逗号分隔）")
-	f.StringVar(&mrCreateOpts.workItemIDs, "work-items", "", "关联工作项 ID 列表（逗号分隔）")
-	f.BoolVar(&mrCreateOpts.aiReview, "ai-review", false, "触发 AI 评审")
-	f.BoolVar(&mrCreateOpts.outputJSON, "json", false, "以 JSON 输出完整返回结果")
+	f := prCreateCmd.Flags()
+	f.StringVarP(&prCreateOpts.repo, "repo", "r", "", "代码库 ID 或全路径（如 myorg/demo-repo）")
+	f.StringVarP(&prCreateOpts.title, "title", "t", "", "标题（必填，不超过 256 字符）")
+	f.StringVarP(&prCreateOpts.description, "description", "d", "", "描述（不超过 10000 字符）")
+	f.StringVarP(&prCreateOpts.sourceBranch, "source", "s", "", "源分支（必填）")
+	f.StringVar(&prCreateOpts.targetBranch, "target", "", "目标分支（必填）")
+	f.Int64Var(&prCreateOpts.sourceProjectID, "source-project-id", 0, "源库 ID（--repo 为数字时默认取其值）")
+	f.Int64Var(&prCreateOpts.targetProjectID, "target-project-id", 0, "目标库 ID（--repo 为数字时默认取其值）")
+	f.StringSliceVar(&prCreateOpts.reviewers, "reviewer", nil, "评审人用户 ID（可重复或逗号分隔）")
+	f.StringVar(&prCreateOpts.workItemIDs, "work-items", "", "关联工作项 ID 列表（逗号分隔）")
+	f.BoolVar(&prCreateOpts.aiReview, "ai-review", false, "触发 AI 评审")
+	f.BoolVar(&prCreateOpts.outputJSON, "json", false, "以 JSON 输出完整返回结果")
 
-	_ = mrCreateCmd.MarkFlagRequired("repo")
-	_ = mrCreateCmd.MarkFlagRequired("title")
-	_ = mrCreateCmd.MarkFlagRequired("source")
-	_ = mrCreateCmd.MarkFlagRequired("target")
+	_ = prCreateCmd.MarkFlagRequired("repo")
+	_ = prCreateCmd.MarkFlagRequired("title")
+	_ = prCreateCmd.MarkFlagRequired("source")
+	_ = prCreateCmd.MarkFlagRequired("target")
 
-	updateFlags := mrUpdateCmd.Flags()
-	updateFlags.StringVarP(&mrUpdateOpts.repo, "repo", "r", "", "代码库 ID 或全路径（如 myorg/demo-repo）")
-	updateFlags.StringVarP(&mrUpdateOpts.title, "title", "t", "", "新标题")
-	updateFlags.StringVarP(&mrUpdateOpts.description, "description", "d", "", "新描述；传空字符串可清空")
-	updateFlags.BoolVar(&mrUpdateOpts.outputJSON, "json", false, "以 JSON 输出返回结果")
-	_ = mrUpdateCmd.MarkFlagRequired("repo")
+	updateFlags := prUpdateCmd.Flags()
+	updateFlags.StringVarP(&prUpdateOpts.repo, "repo", "r", "", "代码库 ID 或全路径（如 myorg/demo-repo）")
+	updateFlags.StringVarP(&prUpdateOpts.title, "title", "t", "", "新标题")
+	updateFlags.StringVarP(&prUpdateOpts.description, "description", "d", "", "新描述；传空字符串可清空")
+	updateFlags.BoolVar(&prUpdateOpts.outputJSON, "json", false, "以 JSON 输出返回结果")
+	_ = prUpdateCmd.MarkFlagRequired("repo")
 
-	mrCmd.AddCommand(mrCreateCmd, mrUpdateCmd)
-	rootCmd.AddCommand(mrCmd)
+	prCmd.AddCommand(prCreateCmd, prUpdateCmd)
+	rootCmd.AddCommand(prCmd)
 }

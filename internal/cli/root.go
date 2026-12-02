@@ -32,7 +32,7 @@ var rootCmd = &cobra.Command{
   codeup config set domain openapi-rdc.aliyuncs.com
   codeup config set token pt-xxxx
   codeup config set org-id 60d54f3daccf2bbd6659f3ad   # 仅中心版需要
-  codeup mr create --repo 2813489 --source feat/demo --target master --title "my mr"`,
+  codeup pr create --repo 2813489 --source feat/demo --target master --title "my pr"`,
 	Version:       version,
 	SilenceUsage:  true,
 	SilenceErrors: true,
