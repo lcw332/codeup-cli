@@ -1,6 +1,6 @@
 # codeup-cli
 
-阿里云云效（Codeup）命令行工具，使用 Go 开发。当前版本支持**创建和更新 PR（Codeup 合并请求）**。
+阿里云云效（Codeup）命令行工具，使用 Go 开发。当前版本支持**列出、创建、更新、WIP、关闭、重新打开和删除（映射为关闭）PR（Codeup 合并请求）**。
 
 ## 安装
 
@@ -76,6 +76,22 @@ codeup config set org-id 60d54f3daccf2bbd6659f3ad   # 仅中心版
 codeup config get                                    # 查看当前生效配置（令牌脱敏显示）
 ```
 
+## 列出 PR
+
+```bash
+# 列出指定代码库的 PR
+codeup pr list --repo 2813489
+
+# 按状态和标题筛选
+codeup pr list --repo myorg/demo-repo --state opened --search login
+
+# 按作者/评审人筛选，分页并输出 JSON
+codeup pr list --author 62c795xxxb468af8     --reviewer 62c795xxxb468af9     --page 2 --per-page 50 --json
+```
+
+支持的状态为 `opened`、`merged`、`closed`。`--repo`、`--author`、`--reviewer` 可重复指定，
+也可以通过逗号分隔。
+
 ## 创建 PR
 
 ```bash
@@ -121,6 +137,23 @@ codeup pr update 15 --repo 2813489 --description "新的描述" --json
 `update` 需要传入代码库下的 PR 局部 ID（即页面链接中的 `change/<localId>`），且至少指定
 `--title` 或 `--description` 之一。支持 `pull-request`、`cr` 两个别名。
 
+## WIP、关闭、重开和删除
+
+```bash
+# 开启/关闭 WIP；Codeup 使用标题的 [wip] 前缀表示 WIP
+codeup pr wip on 15 --repo 2813489
+codeup pr wip off 15 --repo 2813489
+
+# 关闭和重新打开
+codeup pr close 15 --repo 2813489
+codeup pr reopen 15 --repo 2813489
+
+# 删除。Codeup OpenAPI 不支持 PR 硬删除，本命令会关闭 PR，可通过 reopen 恢复
+codeup pr delete 15 --repo 2813489
+```
+
+WIP 命令会先读取当前标题，再幂等地添加或移除 `[wip]` 前缀，不会重复添加。
+
 ## 项目结构
 
 ```
@@ -128,11 +161,11 @@ cmd/codeup/main.go         入口（go install 的目标，命令名 codeup）
 internal/cli/              命令定义（cobra）
   root.go                  根命令、全局参数、版本号、配置装配
   config.go                codeup config set/get
-  pr.go                    codeup pr create / update
+  pr.go                    codeup pr list / create / update / wip / close / reopen / delete
 internal/config/           配置文件 + 环境变量加载
 internal/api/              云效 OpenAPI 客户端
   client.go                HTTP 封装、中心版/Region 版路径、错误处理
-  mr.go                    创建、更新 PR（Codeup 合并请求）接口与数据模型
+  pr.go                    PR（Codeup 合并请求）接口与数据模型
 ```
 
 ## 开发

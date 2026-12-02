@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -178,5 +179,160 @@ func TestUpdateMergeRequestClearsDescription(t *testing.T) {
 	}
 	if !result.Result {
 		t.Errorf("unexpected result: %+v", result)
+	}
+}
+func TestGetMergeRequest(t *testing.T) {
+	var gotMethod, gotPath string
+	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		gotMethod = r.Method
+		gotPath = r.URL.EscapedPath()
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"localId": 15,
+			"title":   "PR title",
+			"status":  "UNDER_REVIEW",
+		})
+	})
+
+	mr, err := client.GetMergeRequest(context.Background(), "2813489", 15)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotMethod != http.MethodGet {
+		t.Errorf("method = %q, want GET", gotMethod)
+	}
+	if gotPath != "/oapi/v1/codeup/repositories/2813489/changeRequests/15" {
+		t.Errorf("path = %q", gotPath)
+	}
+	if mr.LocalID != 15 || mr.Title != "PR title" {
+		t.Errorf("unexpected result: %+v", mr)
+	}
+}
+
+func TestMergeRequestLifecycleActions(t *testing.T) {
+	tests := []struct {
+		name   string
+		action string
+		call   func(context.Context, *Client) (*MergeRequestActionResult, error)
+	}{
+		{
+			name:   "close",
+			action: "close",
+			call: func(ctx context.Context, client *Client) (*MergeRequestActionResult, error) {
+				return client.CloseMergeRequest(ctx, "myorg/DemoRepo", 15)
+			},
+		},
+		{
+			name:   "reopen",
+			action: "reopen",
+			call: func(ctx context.Context, client *Client) (*MergeRequestActionResult, error) {
+				return client.ReopenMergeRequest(ctx, "myorg/DemoRepo", 15)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var gotMethod, gotPath string
+			var gotContentLength int64
+			client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+				gotMethod = r.Method
+				gotPath = r.URL.EscapedPath()
+				gotContentLength = r.ContentLength
+				_ = json.NewEncoder(w).Encode(map[string]any{"result": true})
+			})
+			client.OrganizationID = "60d54f3daccf2bbd6659f3ad"
+
+			result, err := tt.call(context.Background(), client)
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantPath := "/oapi/v1/codeup/organizations/60d54f3daccf2bbd6659f3ad/repositories/myorg%2FDemoRepo/changeRequests/15/" + tt.action
+			if gotMethod != http.MethodPost {
+				t.Errorf("method = %q, want POST", gotMethod)
+			}
+			if gotPath != wantPath {
+				t.Errorf("path = %q, want %q", gotPath, wantPath)
+			}
+			if gotContentLength != 0 {
+				t.Errorf("content length = %d, want 0", gotContentLength)
+			}
+			if !result.Result {
+				t.Errorf("unexpected result: %+v", result)
+			}
+		})
+	}
+}
+func TestListMergeRequestsCentral(t *testing.T) {
+	var gotMethod, gotPath string
+	var gotQuery url.Values
+	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		gotMethod = r.Method
+		gotPath = r.URL.EscapedPath()
+		gotQuery = r.URL.Query()
+		_ = json.NewEncoder(w).Encode([]map[string]any{
+			{
+				"localId":        15,
+				"projectId":      2813489,
+				"title":          "feat: login",
+				"state":          "UNDER_REVIEW",
+				"workInProgress": true,
+				"sourceBranch":   "feat/login",
+				"targetBranch":   "master",
+				"updatedAt":      "2026-12-02T10:00:00Z",
+			},
+		})
+	})
+	client.OrganizationID = "60d54f3daccf2bbd6659f3ad"
+
+	items, err := client.ListMergeRequests(context.Background(), ListMergeRequestsOptions{
+		ProjectIDs:  []string{"2813489", "myorg/DemoRepo"},
+		AuthorIDs:   []string{"author-1"},
+		ReviewerIDs: []string{"reviewer-1", "reviewer-2"},
+		State:       "opened",
+		Search:      "login",
+		Page:        2,
+		PerPage:     50,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if gotMethod != http.MethodGet {
+		t.Errorf("method = %q, want GET", gotMethod)
+	}
+	if gotPath != "/oapi/v1/codeup/organizations/60d54f3daccf2bbd6659f3ad/changeRequests" {
+		t.Errorf("path = %q", gotPath)
+	}
+	wantQuery := map[string]string{
+		"page":        "2",
+		"perPage":     "50",
+		"projectIds":  "2813489,myorg/DemoRepo",
+		"authorIds":   "author-1",
+		"reviewerIds": "reviewer-1,reviewer-2",
+		"state":       "opened",
+		"search":      "login",
+	}
+	for key, want := range wantQuery {
+		if got := gotQuery.Get(key); got != want {
+			t.Errorf("query %s = %q, want %q", key, got, want)
+		}
+	}
+	if len(items) != 1 || items[0].LocalID != 15 || !items[0].WorkInProgress || items[0].State != "UNDER_REVIEW" {
+		t.Fatalf("unexpected items: %+v", items)
+	}
+}
+
+func TestListMergeRequestsRegion(t *testing.T) {
+	var gotPath string
+	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.EscapedPath()
+		_ = json.NewEncoder(w).Encode([]MergeRequestListItem{})
+	})
+
+	if _, err := client.ListMergeRequests(context.Background(), ListMergeRequestsOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if gotPath != "/oapi/v1/codeup/changeRequests" {
+		t.Errorf("path = %q", gotPath)
 	}
 }
