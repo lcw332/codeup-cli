@@ -124,3 +124,8 @@ func (c *Client) get(ctx context.Context, path string, result any) error {
 func (c *Client) post(ctx context.Context, path string, body, result any) error {
 	return c.do(ctx, http.MethodPost, path, body, result)
 }
+
+// put 发起 PUT 请求。
+func (c *Client) put(ctx context.Context, path string, body, result any) error {
+	return c.do(ctx, http.MethodPut, path, body, result)
+}

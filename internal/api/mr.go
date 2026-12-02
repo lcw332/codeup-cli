@@ -72,6 +72,18 @@ type MergeRequest struct {
 	WebURL                         string     `json:"webUrl"`
 }
 
+// UpdateMergeRequestOptions 是更新合并请求基本信息的请求体。
+// 指针字段用于区分“未指定”和“显式清空描述”。
+type UpdateMergeRequestOptions struct {
+	Title       *string `json:"title,omitempty"`
+	Description *string `json:"description,omitempty"`
+}
+
+// UpdateMergeRequestResult 是更新合并请求接口的返回结果。
+type UpdateMergeRequestResult struct {
+	Result bool `json:"result"`
+}
+
 // CreateMergeRequest 创建合并请求。
 // repositoryID 可以是代码库数字 ID，也可以是全路径（如 org/repo，内部会做 URL 编码）。
 func (c *Client) CreateMergeRequest(ctx context.Context, repositoryID string, opts *CreateMergeRequestOptions) (*MergeRequest, error) {
@@ -81,4 +93,14 @@ func (c *Client) CreateMergeRequest(ctx context.Context, repositoryID string, op
 		return nil, err
 	}
 	return &mr, nil
+}
+
+// UpdateMergeRequest 更新合并请求的标题和/或描述。
+func (c *Client) UpdateMergeRequest(ctx context.Context, repositoryID string, localID int64, opts *UpdateMergeRequestOptions) (*UpdateMergeRequestResult, error) {
+	path := fmt.Sprintf("%s/repositories/%s/changeRequests/%d", c.codeupBasePath(), url.PathEscape(repositoryID), localID)
+	var result UpdateMergeRequestResult
+	if err := c.put(ctx, path, opts, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
 }

@@ -1,6 +1,6 @@
 # codeup-cli
 
-阿里云云效（Codeup）命令行工具，使用 Go 开发。当前版本支持**创建合并请求**。
+阿里云云效（Codeup）命令行工具，使用 Go 开发。当前版本支持**创建和更新合并请求**。
 
 ## 安装
 
@@ -105,6 +105,22 @@ codeup mr create --repo 2813489 -s feat/login --target master -t "支持登录" 
   链接:   https://example.com/example/demo/change/1
 ```
 
+## 更新合并请求
+
+```bash
+# 更新标题
+codeup mr update 15 --repo 2813489 --title "新的标题"
+
+# 更新描述；--description "" 可清空描述
+codeup pr update 15 --repo myorg/demo-repo --description "新的描述"
+
+# 只改描述并输出 JSON
+codeup mr update 15 --repo 2813489 --description "新的描述" --json
+```
+
+`update` 需要传入代码库下的合并请求局部 ID（即页面链接中的 `change/<localId>`），且至少指定
+`--title` 或 `--description` 之一。`pr` 是 `mr` 的别名。
+
 ## 项目结构
 
 ```
@@ -112,11 +128,11 @@ cmd/codeup/main.go         入口（go install 的目标，命令名 codeup）
 internal/cli/              命令定义（cobra）
   root.go                  根命令、全局参数、版本号、配置装配
   config.go                codeup config set/get
-  mr.go                    codeup mr create
+  mr.go                    codeup mr create / update
 internal/config/           配置文件 + 环境变量加载
 internal/api/              云效 OpenAPI 客户端
   client.go                HTTP 封装、中心版/Region 版路径、错误处理
-  mr.go                    创建合并请求接口与数据模型
+  mr.go                    创建、更新合并请求接口与数据模型
 ```
 
 ## 开发

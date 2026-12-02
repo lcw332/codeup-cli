@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -13,7 +14,7 @@ import (
 
 var mrCmd = &cobra.Command{
 	Use:     "mr",
-	Aliases: []string{"merge-request", "cr"},
+	Aliases: []string{"merge-request", "pr", "pull-request", "cr"},
 	Short:   "管理合并请求",
 }
 
@@ -108,6 +109,78 @@ var mrCreateCmd = &cobra.Command{
 	},
 }
 
+var mrUpdateOpts struct {
+	repo        string
+	title       string
+	description string
+	outputJSON  bool
+}
+
+var mrUpdateCmd = &cobra.Command{
+	Use:     "update <合并请求ID>",
+	Aliases: []string{"edit"},
+	Short:   "更新合并请求标题或描述",
+	Long:    "更新合并请求的标题和/或描述；至少需要指定 --title 或 --description。",
+	Example: `  codeup mr update 15 --repo 2813489 --title "新的标题"
+  codeup pr update 15 --repo myorg/demo-repo --description "新的描述" --json`,
+	Args: cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		localID, err := strconv.ParseInt(args[0], 10, 64)
+		if err != nil || localID <= 0 {
+			return fmt.Errorf("合并请求 ID 必须是正整数")
+		}
+
+		titleChanged := cmd.Flags().Changed("title")
+		descriptionChanged := cmd.Flags().Changed("description")
+		if !titleChanged && !descriptionChanged {
+			return fmt.Errorf("至少需要指定 --title 或 --description")
+		}
+
+		opts := &api.UpdateMergeRequestOptions{}
+		if titleChanged {
+			if strings.TrimSpace(mrUpdateOpts.title) == "" {
+				return fmt.Errorf("--title 不能为空")
+			}
+			title := mrUpdateOpts.title
+			opts.Title = &title
+		}
+		if descriptionChanged {
+			description := mrUpdateOpts.description
+			opts.Description = &description
+		}
+
+		client, err := newAPIClient()
+		if err != nil {
+			return err
+		}
+
+		ctx, cancel := context.WithTimeout(cmd.Context(), 60*time.Second)
+		defer cancel()
+
+		result, err := client.UpdateMergeRequest(ctx, mrUpdateOpts.repo, localID, opts)
+		if err != nil {
+			return err
+		}
+		if !result.Result {
+			return fmt.Errorf("更新合并请求失败")
+		}
+
+		if mrUpdateOpts.outputJSON {
+			return printJSON(result)
+		}
+
+		fmt.Printf("✓ 合并请求 !%d 已更新\n", localID)
+		fmt.Printf("  代码库: %s\n", mrUpdateOpts.repo)
+		if titleChanged {
+			fmt.Printf("  标题:   %s\n", mrUpdateOpts.title)
+		}
+		if descriptionChanged && mrUpdateOpts.description != "" {
+			fmt.Println("  描述:   已更新")
+		}
+		return nil
+	},
+}
+
 func init() {
 	f := mrCreateCmd.Flags()
 	f.StringVarP(&mrCreateOpts.repo, "repo", "r", "", "代码库 ID 或全路径（如 myorg/demo-repo）")
@@ -127,6 +200,13 @@ func init() {
 	_ = mrCreateCmd.MarkFlagRequired("source")
 	_ = mrCreateCmd.MarkFlagRequired("target")
 
-	mrCmd.AddCommand(mrCreateCmd)
+	updateFlags := mrUpdateCmd.Flags()
+	updateFlags.StringVarP(&mrUpdateOpts.repo, "repo", "r", "", "代码库 ID 或全路径（如 myorg/demo-repo）")
+	updateFlags.StringVarP(&mrUpdateOpts.title, "title", "t", "", "新标题")
+	updateFlags.StringVarP(&mrUpdateOpts.description, "description", "d", "", "新描述；传空字符串可清空")
+	updateFlags.BoolVar(&mrUpdateOpts.outputJSON, "json", false, "以 JSON 输出返回结果")
+	_ = mrUpdateCmd.MarkFlagRequired("repo")
+
+	mrCmd.AddCommand(mrCreateCmd, mrUpdateCmd)
 	rootCmd.AddCommand(mrCmd)
 }
