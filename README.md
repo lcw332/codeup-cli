@@ -154,9 +154,29 @@ codeup pr delete 15 --repo 2813489
 
 WIP 命令会先读取当前标题，再幂等地添加或移除 `[wip]` 前缀，不会重复添加。
 
+## Agent Skills
+
+仓库使用 `.agents/skills/` 存放项目级 Agent Skills，供支持该通用格式的编码代理按需发现和加载项目领域知识。
+
+当前提供：
+
+- `codeup-cli`：Codeup/云效代码库与 PR 操作、认证配置、JSON 输出，以及本项目的维护约定。
+
+每个技能使用通用目录格式：
+
+```text
+.agents/skills/<skill-name>/
+└── SKILL.md
+```
+
+`SKILL.md` 是唯一必需文件，包含 frontmatter 和技能说明。需要时可以在技能目录中添加 `scripts/`、`references/`、`assets/` 等资源；该格式不绑定特定模型或厂商。
+
 ## 项目结构
 
-```
+```text
+.agents/skills/             项目级 Agent Skills
+  codeup-cli/
+    SKILL.md                Codeup CLI 使用与维护技能
 cmd/codeup/main.go         入口（go install 的目标，命令名 codeup）
 internal/cli/              命令定义（cobra）
   root.go                  根命令、全局参数、版本号、配置装配
